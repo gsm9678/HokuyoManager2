@@ -6,7 +6,7 @@ abstract class View : MonoBehaviour
     protected bool InputFieldTxtOnChanged(string txt, Slider slider, out float value)
     {
         value = 0;
-        if (float.TryParse(txt, out float num))
+        if (float.TryParse(txt, out float num) && !float.IsNaN(num) && !float.IsInfinity(num))
         {
             if (num > slider.maxValue) num = slider.maxValue;
             else if (num < slider.minValue) num = slider.minValue;
@@ -15,6 +15,7 @@ abstract class View : MonoBehaviour
         else
         {
             value = slider.minValue;
+            return false;
         }
 
         return true;
@@ -22,13 +23,7 @@ abstract class View : MonoBehaviour
 
     protected bool InputFieldTxtOnChanged(string txt, out int value)
     {
-        value = 0;
-        if (int.TryParse(txt, out int num))
-            value = num;
-        else
-            value = 0;
-
-        return true;
+        return int.TryParse(txt, out value);
     }
 
     protected bool InputFieldTxtOnChanged(string txt, Slider slider, out int value)
@@ -42,6 +37,7 @@ abstract class View : MonoBehaviour
         else
         {
             value = (int)slider.minValue;
+            return false;
         }
 
         return true;

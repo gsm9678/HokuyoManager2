@@ -6,72 +6,82 @@ public class SensorManager : MonoBehaviour
 {
     [SerializeField] Transform tr_SensorData_Busket;
     [SerializeField] GameObject p_SensorData;
-    public List<URGSensorObjectDetector> SensorDatas = new List<URGSensorObjectDetector>();
+    readonly List<URGSensorObjectDetector> devices = new List<URGSensorObjectDetector>();
+    readonly List<string> sources = new List<string>();
+    readonly List<Vector3> samples = new List<Vector3>();
+    List<SensorSettingModel> settings;
+    public bool HasDemo => sources.Exists(VirtualLidar.IsVirtual);
 
-    List<SensorSettingModel> SensorSettings;
-
-    private void Start()
+    void Start()
     {
-        SensorSettings = GameManager.instance.data.SensorSettingModels;
-        init_SensorData();
-        GameManager.instance.SensorManageAction += PropertyChanged;
+        settings = GameManager.instance.data.SensorSettingModels;
+        for (int i = 0; i < settings.Count; i++)
+        {
+            Add();
+            Connect(i);
+        }
+        GameManager.instance.SensorManageAction += Changed;
     }
 
-    void PropertyChanged(string name, int i)
+    void Add()
     {
+        devices.Add(null);
+        sources.Add(null);
+    }
+
+    void Changed(string name, int i)
+    {
+        if (name == "SensorAdd") { Add(); return; }
+        if (i < 0 || i >= sources.Count) return;
         switch (name)
         {
-            case "SensorAdd":
-                Add_SensorData();
-                break;
             case "SensorRemove":
-                Remove_SensorData(i);
+                Disconnect(i);
+                devices.RemoveAt(i);
+                sources.RemoveAt(i);
                 break;
-            case "SensorConnect":
-                Connect_SensorData(i);
-                break;
-            case "SensorDisconnect":
-                Disconnect_SensorData(i);
-                break;
+            case "SensorConnect": Connect(i); break;
+            case "Hokuyo_IP_Address":
+            case "SensorDisconnect": Disconnect(i); break;
         }
     }
 
-    private void init_SensorData()
+    void Connect(int i)
     {
-        for(int i = 0; i < SensorSettings.Count; i++)
+        Disconnect(i);
+        string source = settings[i].Hokuyo_IP_Address;
+        if (!VirtualLidar.ValidSource(source)) return;
+        sources[i] = source;
+        if (VirtualLidar.IsVirtual(source)) return;
+        var device = Instantiate(p_SensorData, tr_SensorData_Busket).GetComponent<URGSensorObjectDetector>();
+        device.ip_address = source;
+        devices[i] = device;
+        device.gameObject.SetActive(true);
+    }
+
+    void Disconnect(int i)
+    {
+        sources[i] = null;
+        var device = devices[i];
+        if (!device) return;
+        device.DisableTCP();
+        device.gameObject.SetActive(false);
+        Destroy(device.gameObject);
+        devices[i] = null;
+    }
+
+    public List<Vector3> Read(int i, Vector2? pointer, bool noise)
+    {
+        if (VirtualLidar.IsVirtual(sources[i]))
         {
-            URGSensorObjectDetector sensorData = Instantiate(p_SensorData.GetComponent<URGSensorObjectDetector>(), this.transform.position, this.transform.rotation, tr_SensorData_Busket);
-            SensorDatas.Add(sensorData);
-
-            Connect_SensorData(i);
+            VirtualLidar.Scan(sources[i], Time.time, pointer, noise, samples);
+            return samples;
         }
+        return devices[i] && devices[i].HasFreshScan ? devices[i].DirectedDistances : null;
     }
 
-    private void Add_SensorData()
+    void OnDestroy()
     {
-        URGSensorObjectDetector sensorData = Instantiate(p_SensorData.GetComponent<URGSensorObjectDetector>(), this.transform.position, this.transform.rotation, tr_SensorData_Busket);
-        SensorDatas.Add(sensorData);
-    }
-
-    private void Remove_SensorData(int i)
-    {
-        SensorDatas.RemoveAt(i);
-    }
-
-    private void Connect_SensorData(int i)
-    {
-        SensorDatas[i].ip_address = SensorSettings[i].Hokuyo_IP_Address;
-        if (SensorDatas[i].gameObject.activeSelf)
-            SensorDatas[i].EnableTCP();
-        SensorDatas[i].gameObject.SetActive(true);
-    }
-
-    private void Disconnect_SensorData(int i)
-    {
-        try
-        {
-            SensorDatas[i].DisableTCP();
-        }
-        catch { }
+        if (GameManager.instance) GameManager.instance.SensorManageAction -= Changed;
     }
 }

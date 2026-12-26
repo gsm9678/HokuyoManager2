@@ -329,42 +329,26 @@ namespace HKY
             detectedObjects = new List<ProcessedObject>();
 
             urg = gameObject.AddComponent<UrgDeviceEthernet>();
-            urg.StartTCP(ip_address, port_number);
-
-            manuallyDisabled = false;
-            StartMeasureDistance();
+            EnableTCP();
         }
+
+        readonly List<long> originalDistances = new List<long>(1081);
+        public bool HasFreshScan => !manuallyDisabled && urg && urg.Fresh(dataTimeoutSeconds);
 
         public void DisableTCP()
         {
             manuallyDisabled = true;
-            urg.DeInit();
+            DirectedDistances.Clear();
+            if (urg) urg.DeInit();
         }
 
         public void EnableTCP()
         {
             manuallyDisabled = false;
-            urg.ResartTCP(ip_address, port_number);
-            StartMeasureDistance();
-        }
-
-        public bool isConnected()
-        {
-            try
-            {
-                return urg.isConnected();
-            }
-            catch { return false; }
-        }
-
-        public void setIPAdress(string s)
-        {
-            ip_address = s;
-        }
-
-        private void StartMeasureDistance()
-        {
-            urg.Write(SCIP_library.SCIP_Writer.MD(0, 1080, 1, 0, 0));
+            DirectedDistances.Clear();
+            smoothByTimePreviousList.Clear();
+            reconnectTimer = 0;
+            urg.StartTCP(ip_address, port_number);
         }
 
         private void CacheDirections()
@@ -379,64 +363,27 @@ namespace HKY
             }
         }
 
-        private void CheckAndReconnectIfNeeded()
-        {
-            if (manuallyDisabled) return;              // 사용자가 DisableTCP로 끈 상태면 자동 재접속 X
-            if (urg == null) return;
-
-            bool noConnection = !isConnected();
-            bool dataTimeout = false;
-
-            // 데이터가 일정 시간 동안 안 들어왔는지 체크
-            if (urg.LastReceiveTime != DateTime.MinValue)
-            {
-                double elapsed = (DateTime.UtcNow - urg.LastReceiveTime).TotalSeconds;
-                if (elapsed > dataTimeoutSeconds)
-                {
-                    dataTimeout = true;
-                }
-            }
-
-            if (noConnection || dataTimeout)
-            {
-                Debug.LogWarning($"[URGSensorObjectDetector] URG 연결 끊김 감지. 재접속 시도... (noConnection={noConnection}, dataTimeout={dataTimeout})");
-
-                // 안전하게 한 번 끊고
-                //urg.DeInit();
-
-                // 다시 연결 시도
-                urg.ResartTCP(ip_address, port_number);
-                StartMeasureDistance();
-            }
-        }
-
-
         private void Update()
         {
-
-            reconnectTimer += Time.deltaTime;
-            if (reconnectTimer >= reconnectIntervalSeconds)
+            if (manuallyDisabled) return;
+            reconnectTimer += Time.unscaledDeltaTime;
+            if (!HasFreshScan)
             {
-                reconnectTimer = 0f;
-                CheckAndReconnectIfNeeded();
+                DirectedDistances.Clear();
+                if (reconnectTimer >= reconnectIntervalSeconds) EnableTCP();
+                return;
             }
 
-            if (smoothKernelSize % 2 == 0) { smoothKernelSize += 1; }
-
-
-            List<long> originalDistances = new List<long>();
-            lock (urg.distances)
-            {
-                if (urg.distances.Count <= 0) return;
-                originalDistances = new List<long>(urg.distances);
-            }
-            if (originalDistances.Count <= 0) return;
+            reconnectTimer = 0;
+            if (smoothKernelSize % 2 == 0) smoothKernelSize++;
+            urg.CopyTo(originalDistances);
+            if (originalDistances.Count == 0) return;
 
 
             //Setting up things, one time
             if (sensorScanSteps <= 0)
             {
-                sensorScanSteps = urg.distances.Count;
+                sensorScanSteps = originalDistances.Count;
                 distanceConstrainList = new long[sensorScanSteps];
                 CacheDirections();
                 CalculateDistanceConstrainList(sensorScanSteps);

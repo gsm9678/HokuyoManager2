@@ -31,7 +31,7 @@ public class OSCSettingViewModel : INotifyPropertyChanged
                 if (_OSCSettingModels[ModelListNum].OSC_IP_Address != value)
                 {
                     _OSCSettingModels[ModelListNum].OSC_IP_Address = value;
-                    OnPropertyChanged("OSC_IP_Adress");
+                    OnPropertyChanged("OSC_IP_Address");
                 }
             }
         } 
@@ -94,14 +94,14 @@ public class OSCSettingViewModel : INotifyPropertyChanged
         OSCSettingModel model = new OSCSettingModel();
         _OSCSettingModels.Add(model);
 
-        OnPropertyChanged("NeglectAreaAdd");
+        OnPropertyChanged("OSCAdd");
     }
 
     public void Remove_Model()
     {
         _OSCSettingModels.RemoveAt(ModelListNum);
 
-        OnPropertyChanged("NeglectAreaRemove");
+        OnPropertyChanged("OSCRemove");
     }
     #endregion
 
@@ -119,6 +119,7 @@ public class OSCSettingViewModel : INotifyPropertyChanged
 
     protected void OnPropertyChanged(string propertyName)
     {
+        GameManager.instance.OSCManageAction?.Invoke(propertyName, ModelListNum);
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
     }
 }

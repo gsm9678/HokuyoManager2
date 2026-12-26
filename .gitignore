@@ -97,3 +97,7 @@ InitTestScene*.unity*
 
 # Auto-generated scenes by play mode tests
 /[Aa]ssets/[Ii]nit[Tt]est[Ss]cene*.unity*
+
+# Local settings backups and incomplete saves
+/Assets/database.json.bak*
+/Assets/database.json.tmp*

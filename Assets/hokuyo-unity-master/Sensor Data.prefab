@@ -44,7 +44,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 307b3ffa9488c41619dec48bc346675c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  ip_address: 192.168.0.39
+  ip_address: 127.0.0.1
   port_number: 10940
   distanceCroppingMethod: 0
   detectRectWidth: 30000

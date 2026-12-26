@@ -1,179 +1,110 @@
 # HokuyoManager2
-Program for easy and convenient use of 2D LiDAR sensors made by Hokuyo  
-Easily set the sensor area and send the relative position value through the OSC  
-Sensor used during development test : UST-10LX
 
-# 프로그램 개요
+北陽電機の2D LiDARを複数台使い、来場者の動きに反応する展示向けに検出座標を配信するUnityアプリケーションです。各センサーの計測点を共通の座標系に変換し、DBSCANで点群をグループ化して、各グループの重心をOSCで送信します。
 
-## 프로그램 목적
+[韓国語版・センサーのIP設定手順（画像付き）](README.ko.md) · [OSCメッセージ仕様](#oscメッセージ仕様)
 
-\-Hokuyo 센서를 간편하게 센서 영역을 설정하기 위한 프로그램
-# 센서 IP 찾기 및 지정
+[デモ動画（仮想LiDAR・20秒）](Docs/demo.mp4)
 
-## 프로그램 설치
+## 開発の背景
 
-<https://sourceforge.net/projects/urgbenri/>
+韓国の和順郡立雲住寺文化館で、2台のセンサーを使う体験型展示を担当したことをきっかけに、従来のHokuyoManagerを複数台に対応させました。センサーの向きや設置位置が異なっていても、映像側では一つの検出領域として扱えるようにしました。
 
-해당 링크에서 프로그램 다운로드  
-<img width="555" height="232" alt="image" src="https://github.com/user-attachments/assets/103e9253-cefe-43e8-ac9c-9beb97fcc088" />  
-<img width="596" height="23" alt="image" src="https://github.com/user-attachments/assets/923a4c51-c530-4b78-aa09-3c8ed9eb3570" />  
+たとえば床面投影では、センサーごとの位置合わせや壁からの反射の除外を現地で行い、映像アプリケーションには演出に使う座標だけを渡せます。送信するのは計測点の**重心**です。人数の推定や、同じ人物をフレーム間で追跡する機能はありません。
 
-다운로드 된 Installer.exe 실행  
-<img width="234" height="119" alt="image" src="https://github.com/user-attachments/assets/8b205b42-b2b8-44c2-aaba-6a91a904d91b" />  
-<img width="449" height="350" alt="image" src="https://github.com/user-attachments/assets/f9cd94cd-2b7b-403d-9084-07ed265a9cb7" />
-<img width="445" height="348" alt="image" src="https://github.com/user-attachments/assets/add57632-a936-46b9-820e-e6d2bd9976db" />
-<img width="454" height="348" alt="image" src="https://github.com/user-attachments/assets/e8337df2-265d-4144-b40b-b7e096b4bd38" />
-<img width="437" height="337" alt="image" src="https://github.com/user-attachments/assets/40542fde-30af-4250-8a80-f0e0c613f6e9" />
+## 動作環境と起動方法
 
-
-
-## 프로그램 사용 방법
-
-- **센서 Ip찾기**  
-     <img width="467" height="187" alt="image" src="https://github.com/user-attachments/assets/2e9899dc-5d4f-4182-8115-b5c4825ca6c4" />  
-     <img width="547" height="379" alt="image" src="https://github.com/user-attachments/assets/3a2e8d4f-4732-4fd5-8616-72088f23d240" />  
-
-
-한 번에 못 찾는 경우가 있어 Search버튼을 여러 번 눌러 확인
-
-지속해서 센서를 인식하지 못한다면 센서가 알맞게 설치되었는지 확인
-
-- **IP 변경**
-
-- 1. Data source의 IP 주소에 IP주소를 변경하고 싶은 센서의 IP주소를 입력 후 연결 버튼을 눌러 센서와 연결
-     <img width="480" height="170" alt="image" src="https://github.com/user-attachments/assets/31f76e8c-4a65-41a1-b76d-7d09b3a93438" />
-
-- 2. 오른쪽 아래의 바를 아래로 내려 Change IP Address 버튼을 클릭, 그 후 나오는 메시지에 Yes 버튼 클릭
-     <img width="492" height="295" alt="image" src="https://github.com/user-attachments/assets/452dacbf-0b87-4a62-88bb-bec98eabc2bb" />  
-     <img width="223" height="116" alt="image" src="https://github.com/user-attachments/assets/61491b3f-e0a9-4014-b4bc-b25b1b6fd79f" />
-
-- 3. 변경하고 싶은 IP를 입력 후 Update 클릭, 그 후 나오는 팝업에 Yes 버튼 클릭  
-     <img width="315" height="168" alt="image" src="https://github.com/user-attachments/assets/80101875-0274-495f-a24a-a0ce450c15c4" />  
-     <img width="353" height="122" alt="image" src="https://github.com/user-attachments/assets/a32571a3-5145-494b-af3f-81ce612f929b" />
-
-- 4. 만약에 오류가 발생하면 OK버튼을 누른 후 ③번 과정을 반복  
-      <img width="377" height="134" alt="image" src="https://github.com/user-attachments/assets/ada466b0-166c-4977-b500-75c3f5c7811a" />  
-
-
-- 5. 해당 확인 메시지가 나오면 Yes버튼을 눌러 설정을 완료  
-  <img width="353" height="136" alt="image" src="https://github.com/user-attachments/assets/4d9ca2b3-0adf-4476-b830-4b67f70d1f73" />
-
-
-# 프로그램 설치 및 설정
-
-## 프로그램 설치
-
-\-빌드한 프로그램을 바탕화면에 이동  
-<img width="438" height="323" alt="image" src="https://github.com/user-attachments/assets/d4b7f7c6-4d43-47e1-94ac-1c9719f747f6" />
-
-\-HokuyoManager2.exe 파일 실행
-
-## 프로그램 설정  
-<img width="925" height="521" alt="image" src="https://github.com/user-attachments/assets/e9ae5278-57fd-4d2c-ae03-e6dcc689c952" />
-
-- **센서 구역 설정**  
-  <img width="300" height="272" alt="image" src="https://github.com/user-attachments/assets/f053e463-2f7e-48f1-af85-9295a53e34a7" />
-  - **Create:** 새로운 센서 설정 생성
-  - **Dropdown:** 생성된 센서 설정 선택
-  - **Disconnect:** 선택한 센서의 연결 해제
-  - **Connect:** 선택한 센서의 연결
-  - **Delete:** 선택한 센서를 삭제
-  - **Zoom In/Out:** 각 포인트의 간격 조절 (1 - 20)
-  - **X Position:** 센서의 중심의 X 값을 이동 (-600 - 600)
-  - **Y Position:** 센서의 중심의 Y 값을 이동 (-600 - 600)
-  - **Rotate Camera:** 센서의 중심을 회전 (-180 - 180)
-  - **X Flip:** 센서를 X축으로 플립
-  - **Y Flip:** 센서를 Y 축으로 플립
-- **방 크기 설정**  
-  <img width="282" height="57" alt="image" src="https://github.com/user-attachments/assets/be4f16e0-dfdc-40a1-89b7-a764d02f6795" />
-  - **X Size:** 영역의 X사이즈 설정 (50 - 800)
-  - **Y Size:** 영역의 Y사이즈 설정 (50 - 800)
-- **센서 민감도 설정**  
-  <img width="281" height="55" alt="image" src="https://github.com/user-attachments/assets/1a748b56-7c50-44d3-aa95-66e735e4a9af" />
-  - **Epslion:** 포인트간에 인식할 거리 설정(5 - 30)
-  - **Min Point:** Epslion값 안에 군집으로 인식할 포인트 최소 숫자 (1 - 20)
-- **무시 영역 설정**  
-  <img width="297" height="202" alt="image" src="https://github.com/user-attachments/assets/7f472835-e6c0-438e-8523-84e5ba79cc6e" />
-  - **Create:** 무시 영역 생성
-  - **Dropdown:** 생성된 무시영역을 선택
-  - **X Position:** 선택된 무시영역의 X값 이동 (-600 - 600)
-  - **Y Position:** 선택된 무시영역의 Y값 이동 (-600 - 600)
-  - **X Size:** 선택된 무시영역의 X 사이즈 설정 (1 - 800)
-  - **Y Size:** 선택된 무시영역의 Y 사이즈 설정 (1 - 800)
-  - **Delete:** 선택된 무시영역 삭제
-- **OSC 연결 설정**  
-  <img width="263" height="153" alt="image" src="https://github.com/user-attachments/assets/e62d4f07-1921-4869-b430-7025b28836f8" />
-  - **Disconnect:** 센서 및 OSC 연결 해제
-  - **Connect:** 센서 및 OSC 연결
-  - **OSC IP Address:** 연결할 OSC의 IP 주소 설정
-  - **OSC Port:** 연결할 OSC의 Port 주소 설정
-  - **OSC Address:** 값을 전달할 OSC의 메시지 주소 설정
-- **영역 설정 상황 GUI**  
-  <img width="263" height="153" alt="image" src="https://github.com/user-attachments/assets/23dc25b4-ab54-4162-b809-05ab4d358bc6" />
-  - **회색 바탕:** 영역 크기, 센서 구역 설정의 X size, Y size로 크기 설정
-  - **색 네모:** 영역안에 들어간 센서의 포인트, 센서 구역 설정의 Point Scale로 크기 설정
-  - **빨강색 네모:** 인식된 객체의 중심점, 센서 구역 설정의 Min Scale, Max Scale로 크기 설정
-  - **검은색 네모:** 무시 영역, 무시 영역 설정으로 설정 가능 
-- **Save**
-  - **Save버튼:** JSON으로 데이터 저장
-
-# 설치 노하우
-
-\-모든 세팅이 끝난 후 Save 필수
-
-## OSC 연결 노하우
-
-<img width="266" height="153" alt="image" src="https://github.com/user-attachments/assets/e4ab63ec-4a88-437f-9604-b8d589de5b24" />
-
-- OSC IP Address는 Hokuyo Manager2와 연결할 프로그램이 설치 되어있는 컴퓨터의 주소 입력, 만약 같은 PC라면 127.0.0.1로 입력
-- OSC Port는 최종 목적지의 포트번호 입력(기본: 7000)
-- OSC Address는 해당 센서의 위치에 따라 값 입력
-
-| 바닥  | Down |
+| 項目 | 内容 |
 | --- | --- |
-| 앞쪽 벽 | Front |
-| 오른쪽 벽 | Right |
-| 왼쪽 벽 | Left |
-| 뒤쪽 벽 | Back |
+| 開発環境 | Unity 2022.3.62f3、Git（パッケージの取得に使用） |
+| 開発時に使用した機種 | 北陽電機 UST-10LX（Ethernet接続） |
+| 受信側 | OSCをUDPで受信できるアプリケーション |
+| 起動シーン | `Assets/Scenes/HokuyoManager.unity` |
 
-## 센서 구역 설정 노하우
+1. `git clone https://github.com/gsm9678/HokuyoManager2.git` でプロジェクトを取得します。
+2. Unity Hubでプロジェクトのルートフォルダーを追加し、上記のバージョンで開きます。
+3. パッケージの読み込みが完了したら、起動シーンを開いて再生します。
+4. 初期設定では仮想センサー2台と来場者3人のシミュレーションが始まります。実機は不要です。
 
-- 센서를 사용할 정확한 구역이 정해진 다음 센서 구역 설정 진행
-- 센서 구역의 끝에 벽 또는 물체를 세우면 쉽게 구역 설정 가능  
-  1. X Size와 Y Size를 최대 크기로 설정
+## 仮想LiDARで試す
 
-     <img width="202" height="276" alt="image" src="https://github.com/user-attachments/assets/fafda03e-6a19-4e87-a8c8-6563755adba9" />
+![仮想センサー2台の検出結果](Docs/demo.png)
 
-  2. Create 버튼을 눌러 새로운 센서 설정을 만든다.
+- マップ上でドラッグすると、1人分の動きをマウスで操作できます。離すと自動移動に戻ります。**F2** でノイズの有無を切り替えられます。
+- 左右の仮想センサーはそれぞれの位置から見える円弧をサンプリングします。実測データの再生や実機の精度を再現するものではありません。灰色は未分類の点、色付きの点は各クラスタ、赤い印は重心です。来場者が接近すると、複数人が1つのクラスタになることがあります。
+- **Hokuyo IP Address** に `demo-left` または `demo-right` を入力し、**Connect** を押すと仮想入力を追加できます。初期値は左が X = −350・回転 0°、右が X = 350・回転 180°、両方とも Y = 0・倍率 10・反転なしです。倍率、反転、回転、平行移動、除外領域、DBSCAN、OSCは実機と同じ処理を使います。回転 0°・反転なしではセンサーの (x, y) を (y, −x) に変換します。
+- **Tools → Hokuyo → Run regression checks** で境界点の重複集計、入力順の反転、ノイズ、空入力などを確認できます。実装は [VirtualLidar.cs](Assets/Script/Sensing/VirtualLidar.cs) と [HokuyoChecks.cs](Assets/Script/Editor/HokuyoChecks.cs) を参照してください。
 
-     <img width="202" height="276" alt="image" src="https://github.com/user-attachments/assets/de224571-6723-4e43-a7bd-8f00548a435a" />
+## 現地でのセットアップ
 
-  3. Hokuyo IP Address를 연결할 센서의 IP 주소로 지정 사용할 IP를 찾는 방법은 2.2 IP찾기 참조 IP를 정확하게 입력했으면 Connect를 눌러 센서와 통신 시작
+### 1. センサーを接続する
 
-     <img width="263" height="241" alt="image" src="https://github.com/user-attachments/assets/44e328e1-ee9e-40e0-9f63-a0750eb3f761" />
+- [URG Benri](https://sourceforge.net/projects/urgbenri/) でセンサーのIPアドレスを確認します。各センサーに異なるIPアドレスを割り当て、PCから通信できるようにします。
+- センサー設定で **Create** を押し、**Hokuyo IP Address** に接続先を入力して **Connect** を押します。2台目以降も同じ手順で追加します。
+- 実機だけで運用する場合は仮想センサーを削除してください。入力元を変更した後は **Connect** を押してください。
 
-  4. Zoom In/Out, X Position, Y Position 값을 조절하여 센서를 설정해 놓은 맵 사이즈에 들어오게 한다. (실제 위치와 동일)
+### 2. 複数台の座標を合わせる
 
-     <img width="525" height="296" alt="image" src="https://github.com/user-attachments/assets/3bf5d665-77aa-435d-9290-0b5e562a367e" />
+1. **X Size / Y Size** で検出領域を実際の投影範囲より少し広めに設定します。
+2. 2台の計測範囲が重なる場所に目印を置き、センサーごとに **Zoom In/Out**、**X Position / Y Position**、**Rotate Camera**、**X Flip / Y Flip** を調整します。
+3. 目印を中央から端へ移動し、どちらの位置でも計測点が重なることを確認します。端でずれる場合は回転角と倍率を見直します。
+4. 壁などが入らないように検出領域を絞ります。柱など、領域内で常に反応する場所には除外領域を作成し、サイズと位置を指定します。
 
-  5. Rotate Camera를 값과 X Flip, Y Flip을 이용하여 센서의 알맞은 방향으로 설정, 이때 센서가 맵 안에 전부 안 들어온다면 4번 과정을 다시 수행
+### 3. 点群のまとまり方を調整する
 
-     <img width="523" height="293" alt="image" src="https://github.com/user-attachments/assets/0a654f5e-d47b-4dd3-9731-598a18ebba8e" />
+| 設定 | 意味 | 調整の目安 |
+| --- | --- | --- |
+| Epsilon | 近傍とみなす距離の上限 | 離れた対象が一つにまとまる場合は小さくします。 |
+| Min Point | コア点の判定に必要な近傍点数（自身を含む） | 少数の反射点が誤検出される場合は大きくします。 |
 
-  6. 벽 또는 기준이 되는 물체가 맵에서 아슬하게 인식하지 않을 때까지 X Size, Y Size를 줄이고 X Position, Y Position의 값을 조절한다.
+まず無人時の誤検出を確認し、次に1人でセンサーの境界を横切り、最後に2人が近づいたときの反応を確認します。
 
-      <img width="537" height="302" alt="image" src="https://github.com/user-attachments/assets/88d6b6e9-442d-439e-8dc0-d2365344f838" />
+### 4. OSCの送信先を設定する
 
-  7. 만약 여러 개의 센서를 사용한다면 2~5번을 원하는 만큼 수행  
-  8. Epslion값을 조절하여 군집을 만들 거리를 설정하고 Min Point값을 조절하여 군집의 최소 숫자를 설정한다.
+| 設定 | 同じPCで受信する場合の例 |
+| --- | --- |
+| OSC IP Address | `127.0.0.1` |
+| OSC Port | `7000` |
+| OSC Address | `Down`（先頭の `/` は不要） |
+| Max Send Signal | `30`（1回の更新で送る重心の最大数） |
 
-      <img width="537" height="302" alt="image" src="https://github.com/user-attachments/assets/f7f49f3a-7627-4a57-a63b-6f3858c6a715" />
+別のPCで受信する場合は、そのPCのIPアドレスを指定します。接続中はIPアドレスとポートの編集が即時に反映されます。**Disconnect** は選択中の送信先だけを停止します。接続状態は保存されず、次回起動時には登録済みの送信先が有効になります。**Save** で設定を保存します。
 
+設定の保存先は `Application.dataPath/database.json` です。Unity Editorでは `Assets/database.json` を使用します。初回起動時は保存済みの接続先や検出範囲が設置環境と一致するか確認してください。
 
-## 무시영역 설정
+## OSCメッセージ仕様
 
-<img width="598" height="332" alt="image" src="https://github.com/user-attachments/assets/1f7d7462-b24d-41e6-8084-66f5fd8c3835" />
+`OSC Address` を `Down` に設定した場合の例です。検出領域の横幅が0以外のとき、各送信先に `Start` → `Data`（0件以上）→ `End` の順で送信します。末尾の空文字列も引数に含まれます。
 
-- 바닥 또는 벽이 평탄하지 않아 원하지 않은 곳이 인식을 하거나 일정한 곳에 튀는 값이 지속될 경우
-- 게임 구역에는 포함되나 센서를 인식하지 않은 공간을 만들고 싶은 경우
-- Create 버튼을 누르고 X Size, Y Size를 설정한 뒤 X Position, Y Position을 이동시켜 원하는 공간에 놔둔다.
+| アドレス | 引数の型 | 内容 |
+| --- | --- | --- |
+| `/Down/Start` | float, float, string | 検出領域の幅、高さ、空文字列 |
+| `/Down/Data` | float, float, string | 重心のX座標、Y座標、空文字列 |
+| `/Down/End` | int, string | `1`、空文字列 |
+| `/Down/Quit` | int, string | `1`、空文字列（アプリケーション終了時） |
+
+**受信例**　幅1,000、高さ600の領域で2点を検出し、次の更新で検出がなくなった場合
+
+```text
+/Down/Start  1000.0  600.0  ""
+/Down/Data   -250.0   80.0  ""
+/Down/Data    120.0  -45.0  ""
+/Down/End       1           ""
+
+/Down/Start  1000.0  600.0  ""
+/Down/End       1           ""
+```
+
+- 座標の原点は検出領域の中央です。幅を `W`、高さを `H` とすると、検出範囲は `-W/2 < x < W/2`、`-H/2 < y < H/2` です。0〜1に変換する場合は `u = x / W + 0.5`、`v = y / H + 0.5` を使います（幅・高さがともに正の場合）。
+- 受信側では `Start` で一時リストを空にし、`Data` を追加して `End` で表示内容を更新します。0件の場合も空のリストで更新すると、前回の反応が残りません。
+- `Max Send Signal` が0の場合は `Data` を送信しません。送信順は追跡IDとして利用できません。UDPの欠落に備え、一定時間受信しなければ表示を消す処理も推奨します。
+
+## 主な実装
+
+| 処理 | ソースコード |
+| --- | --- |
+| センサーの管理 | [SensorManager.cs](Assets/Script/Sensing/SensorManager.cs) |
+| 座標変換・検出範囲の判定・除外処理 | [SensorPointUpdater.cs](Assets/Script/Sensing/SensorPointUpdater.cs) |
+| 点群の統合と重心の算出 | [ClusterManager.cs](Assets/Script/Sensing/ClusterManager.cs) · [DBSCAN.cs](Assets/Script/Sensing/DBSCAN.cs) |
+| OSCの送信順とメッセージの生成 | [OSCSendSquence.cs](Assets/Script/OSC/OSCSendSquence.cs) · [OSCManager.cs](Assets/Script/OSC/OSCManager.cs) |
+| 設定の読み込み・保存 | [DataManager.cs](Assets/Script/DataFormat/DataManager.cs) |

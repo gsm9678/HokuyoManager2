@@ -52,12 +52,8 @@ class NeglectAreaSettingView : View
 
     void Select_Area(Dropdown dropdown)
     {
-        try
-        {
-            _neglectAreaSettingViewModel.ModelListNum = dropdown.value;
-            UpdateDisplay();
-        }
-        catch { }
+        _neglectAreaSettingViewModel.ModelListNum = dropdown.value;
+        UpdateDisplay();
     }
 
     void Add_Area(Dropdown dropdown)
@@ -65,9 +61,9 @@ class NeglectAreaSettingView : View
         Dropdown.OptionData option = new Dropdown.OptionData();
         option.text = "Neglect Area" + dropdown.options.Count.ToString();
         dropdown.options.Add(option);
-        dropdown.value = dropdown.options.Count;
-
         _neglectAreaSettingViewModel.Add_Model();
+        dropdown.SetValueWithoutNotify(dropdown.options.Count - 1);
+        dropdown.RefreshShownValue();
         Select_Area(dropdown);
     }
 
@@ -95,9 +91,9 @@ class NeglectAreaSettingView : View
         if_YPosition.text = _neglectAreaSettingViewModel.Y_Position_Value.ToString("F2");
         if_XSize.text = _neglectAreaSettingViewModel.X_Size_Value.ToString("F2");
         if_YSize.text = _neglectAreaSettingViewModel.Y_Size_Value.ToString("F2");
-        sl_XPosition.value = _neglectAreaSettingViewModel.X_Position_Value;
-        sl_YPosition.value = _neglectAreaSettingViewModel.Y_Position_Value;
-        sl_XSize.value = _neglectAreaSettingViewModel.X_Size_Value;
-        sl_YSize.value = _neglectAreaSettingViewModel.Y_Size_Value;
+        sl_XPosition.SetValueWithoutNotify(_neglectAreaSettingViewModel.X_Position_Value);
+        sl_YPosition.SetValueWithoutNotify(_neglectAreaSettingViewModel.Y_Position_Value);
+        sl_XSize.SetValueWithoutNotify(_neglectAreaSettingViewModel.X_Size_Value);
+        sl_YSize.SetValueWithoutNotify(_neglectAreaSettingViewModel.Y_Size_Value);
     }
 }

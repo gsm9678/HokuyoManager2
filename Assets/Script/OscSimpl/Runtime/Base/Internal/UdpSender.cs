@@ -14,7 +14,7 @@ using System.Text.RegularExpressions;
 
 namespace OscSimpl
 {
-	public class UdpSender
+	public class UdpSender : IDisposable
 	{
 		Socket _socket;
 		CachedIpEndPoint _endPoint;
@@ -145,9 +145,8 @@ namespace OscSimpl
 		}
 
 
-		~UdpSender()
+		public void Dispose()
 		{
-			_socket.Close();
 			_socket.Dispose();
 		}
 	}

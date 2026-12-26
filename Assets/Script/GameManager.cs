@@ -11,7 +11,7 @@ public class GameManager : MonoBehaviour
     public Action AreaSizeAction;
     public Action<string, int> NeglectAreaAction;
     public Action<string, int> SensorManageAction;
-    public Action<string> OSCManageAction;
+    public Action<string, int> OSCManageAction;
 
     private void Awake()
     {

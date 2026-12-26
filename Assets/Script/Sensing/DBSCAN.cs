@@ -1,85 +1,71 @@
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 
-public class DBSCAN
+public sealed class DBSCAN
 {
-    private ScaleSizeDataModel _scaleSizeDataModel;
+    readonly List<DBSCANPoint> neighbors = new List<DBSCANPoint>();
+    readonly List<DBSCANPoint> frontier = new List<DBSCANPoint>();
+    readonly Dictionary<Vector2Int, int> heads = new Dictionary<Vector2Int, int>();
+    readonly List<int> next = new List<int>();
+    float radius;
 
-    public DBSCAN()
+    public int Run(List<DBSCANPoint> points, List<Vector2> centers, ScaleSizeDataModel settings)
     {
-        _scaleSizeDataModel = GameManager.instance.data.ScaleSizeData;
-    }
-
-    public int Run(List<DBSCANPoint> points, ref List<Vector2> Centroids)
-    {
-        int clusterId = 0;
-
-        foreach (var point in points)
+        centers.Clear();
+        heads.Clear();
+        next.Clear();
+        radius = Mathf.Max(0.0001f, settings.Epsilon);
+        int minimum = Mathf.Max(1, Mathf.CeilToInt(settings.Min_Point));
+        for (int i = 0; i < points.Count; i++)
         {
-            if (point.Visited)
-                continue;
-
-            point.Visited = true;
-            var neighbors = GetNeighbors(points, point);
-
-            if (neighbors.Count < _scaleSizeDataModel.Min_Point)
-            {
-                point.ClusterId = -1; // Noise
-            }
-            else
-            {
-                Centroids.Add(ExpandCluster(points, point, neighbors, clusterId));
-                clusterId++;
-            }
+            var p = points[i];
+            p.Visited = false;
+            p.ClusterId = -1;
+            var cell = Vector2Int.FloorToInt(p.Position / radius);
+            next.Add(heads.TryGetValue(cell, out int head) ? head : -1);
+            heads[cell] = i;
         }
 
-        return clusterId; // total cluster count
-    }
-
-    private Vector2 ExpandCluster(List<DBSCANPoint> points, DBSCANPoint point, List<DBSCANPoint> neighbors, int clusterId)
-    {
-        point.ClusterId = clusterId;
-
-        for (int i = 0; i < neighbors.Count; i++)
+        foreach (var seed in points)
         {
-            var p = neighbors[i];
+            if (seed.Visited) continue;
+            frontier.Clear();
+            Expand(points, seed, centers.Count, minimum);
+            if (frontier.Count == 0) continue;
 
-            if (!p.Visited)
+            Vector2 sum = Vector2.zero;
+            for (int i = 0; i < frontier.Count; i++)
             {
-                p.Visited = true;
-                var pNeighbors = GetNeighbors(points, p);
-                if (pNeighbors.Count >= _scaleSizeDataModel.Min_Point)
-                {
-                    neighbors.AddRange(pNeighbors.Except(neighbors));
-                }
+                var member = frontier[i];
+                sum += member.Position;
+                if (!member.Visited) Expand(points, member, centers.Count, minimum);
             }
-
-            if (p.ClusterId == -1)
-            {
-                p.ClusterId = clusterId;
-            }
+            centers.Add(sum / frontier.Count);
         }
-
-        return ComputeCentroid(neighbors);
+        return centers.Count;
     }
 
-    Vector2 ComputeCentroid(List<DBSCANPoint> clusterPoints)
+    void Expand(List<DBSCANPoint> points, DBSCANPoint center, int id, int minimum)
     {
-        Vector2 sum = Vector2.zero;
-        foreach (var p in clusterPoints)
-            sum += p.Position;
-        return sum / clusterPoints.Count;
-    }
-
-    private List<DBSCANPoint> GetNeighbors(List<DBSCANPoint> points, DBSCANPoint center)
-    {
-        List<DBSCANPoint> neighbors = new List<DBSCANPoint>();
-        foreach (var p in points)
+        center.Visited = true;
+        neighbors.Clear();
+        var cell = Vector2Int.FloorToInt(center.Position / radius);
+        for (int x = -1; x <= 1; x++)
+        for (int y = -1; y <= 1; y++)
         {
-            if (Vector2.Distance(center.Position, p.Position) <= _scaleSizeDataModel.Epsilon)
-                neighbors.Add(p);
+            if (!heads.TryGetValue(cell + new Vector2Int(x, y), out int i)) continue;
+            for (; i >= 0; i = next[i])
+                if ((points[i].Position - center.Position).sqrMagnitude <= radius * radius)
+                    neighbors.Add(points[i]);
         }
-        return neighbors;
+        if (neighbors.Count < minimum) return;
+
+        // A shared border point counts toward density but belongs to only one centroid.
+        foreach (var p in neighbors)
+        {
+            if (p.ClusterId >= 0) continue;
+            p.ClusterId = id;
+            frontier.Add(p);
+        }
     }
 }

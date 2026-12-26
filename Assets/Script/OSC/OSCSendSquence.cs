@@ -5,14 +5,12 @@ public class OSCSendSquence : MonoBehaviour
     private DBSCAN_Output DBSCAN_output;
     private RoomSizeDataModel _roomSizeDataModel;
     private int _max_SendSignal;
-    // Start is called before the first frame update
     void Start()
     {
         DBSCAN_output = GameManager.instance.DBSCAN_output;
         _roomSizeDataModel = GameManager.instance.data.RoomSizeData;
     }
-    // Update is called once per frame
-    void Update()
+    void LateUpdate()
     {
         if (_roomSizeDataModel != GameManager.instance.data.RoomSizeData)
             _roomSizeDataModel = GameManager.instance.data.RoomSizeData;

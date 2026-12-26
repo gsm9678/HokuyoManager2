@@ -1,27 +1,21 @@
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 
-public class ClusterManager
+public sealed class ClusterManager
 {
-    DBSCAN dbscan = new DBSCAN();
+    readonly DBSCAN algorithm = new DBSCAN();
+    readonly List<DBSCANPoint> pool = new List<DBSCANPoint>();
 
-    private DBSCAN_Output DBSCAN_output = new DBSCAN_Output();
-
-    public ClusterManager()
+    public void StartCluster(List<Vector2> positions)
     {
-        DBSCAN_output = GameManager.instance.DBSCAN_output;
-    }
-
-    public void  StartCluster(List<Vector2> inputPositions)
-    {
-        DBSCAN_output.points.Clear();
-        DBSCAN_output.Centroids.Clear();
-
-        // 1. 입력 데이터를 포인트 객체로 변환
-        DBSCAN_output.points = inputPositions.Select(pos => new DBSCANPoint { Position = pos }).ToList();
-
-        // 2. DBSCAN 실행
-        int clusterCount = dbscan.Run(DBSCAN_output.points, ref DBSCAN_output.Centroids);
+        var output = GameManager.instance.DBSCAN_output;
+        output.points.Clear();
+        for (int i = 0; i < positions.Count; i++)
+        {
+            if (i == pool.Count) pool.Add(new DBSCANPoint());
+            pool[i].Position = positions[i];
+            output.points.Add(pool[i]);
+        }
+        algorithm.Run(output.points, output.Centroids, GameManager.instance.data.ScaleSizeData);
     }
 }

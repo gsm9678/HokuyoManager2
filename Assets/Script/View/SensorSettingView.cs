@@ -33,7 +33,7 @@ class SensorSettingView : View
         bt_Connect.onClick.AddListener(delegate { _sensorSettingViewModel.Connect_Sensor(); });
         bt_Disconnect.onClick.AddListener(delegate { _sensorSettingViewModel.Disconnect_Sensor(); });
         bt_Delete.onClick.AddListener(delegate { Remove_Hokuyo(dr_DropDown); });
-        if_ipAddress.onEndEdit.AddListener(delegate { _sensorSettingViewModel.Hokuyo_IP_Address = if_ipAddress.text; UpdateDisplay(); });
+        if_ipAddress.onEndEdit.AddListener(delegate { if (VirtualLidar.ValidSource(if_ipAddress.text)) _sensorSettingViewModel.Hokuyo_IP_Address = if_ipAddress.text; UpdateDisplay(); });
         if_ZoomINOUT.onEndEdit.AddListener(delegate { if (InputFieldTxtOnChanged(if_ZoomINOUT.text, sl_ZoomINOUT, out float v)) _sensorSettingViewModel.Zoom_IN_OUT = v; UpdateDisplay(); });
         if_XPosition.onEndEdit.AddListener(delegate { if (InputFieldTxtOnChanged(if_XPosition.text, sl_XPosition, out float v)) _sensorSettingViewModel.X_Position = v; UpdateDisplay(); });
         if_YPosition.onEndEdit.AddListener(delegate { if (InputFieldTxtOnChanged(if_YPosition.text, sl_YPosition, out float v)) _sensorSettingViewModel.Y_Position = v; UpdateDisplay(); });
@@ -62,12 +62,8 @@ class SensorSettingView : View
 
     void Select_Hokuyo(Dropdown select)
     {
-        try
-        {
-            _sensorSettingViewModel.ModelListNum = select.value;
-            UpdateDisplay();
-        }
-        catch { }
+        _sensorSettingViewModel.ModelListNum = select.value;
+        UpdateDisplay();
     }
     
     void Add_Hokuyo(Dropdown dropdown)
@@ -76,16 +72,15 @@ class SensorSettingView : View
 
         option.text = "Hokuyo" + dropdown.options.Count.ToString();
         dropdown.options.Add(option);
-        dropdown.value = dropdown.options.Count;
-
         _sensorSettingViewModel.Add_SensorSettingModel();
+        dropdown.SetValueWithoutNotify(dropdown.options.Count - 1);
+        dropdown.RefreshShownValue();
 
         Select_Hokuyo(dropdown);
     }
 
     void Remove_Hokuyo(Dropdown select)
     {
-        _sensorSettingViewModel.Disconnect_Sensor();
 
         if (select.options.Count != 0)
         {
@@ -106,16 +101,17 @@ class SensorSettingView : View
 
     override protected void UpdateDisplay()
     {
+        bt_Delete.interactable = bt_Connect.interactable = bt_Disconnect.interactable = _sensorSettingViewModel.ModelCount > 0;
         if_ipAddress.text = _sensorSettingViewModel.Hokuyo_IP_Address;
         if_ZoomINOUT.text = _sensorSettingViewModel.Zoom_IN_OUT.ToString("F2");
         if_XPosition.text = _sensorSettingViewModel.X_Position.ToString("F2");
         if_YPosition.text = _sensorSettingViewModel.Y_Position.ToString("F2");
         if_RotateSensor.text = _sensorSettingViewModel.Rotate_Camera_Value.ToString("F2");
-        sl_ZoomINOUT.value = _sensorSettingViewModel.Zoom_IN_OUT;
-        sl_XPosition.value = _sensorSettingViewModel.X_Position;
-        sl_YPosition.value = _sensorSettingViewModel.Y_Position;
-        sl_RotateSensor.value = _sensorSettingViewModel.Rotate_Camera_Value;
-        tg_XFlip.isOn = _sensorSettingViewModel.X_Flip;
-        tg_YFlip.isOn = _sensorSettingViewModel.Y_Flip;
+        sl_ZoomINOUT.SetValueWithoutNotify(_sensorSettingViewModel.Zoom_IN_OUT);
+        sl_XPosition.SetValueWithoutNotify(_sensorSettingViewModel.X_Position);
+        sl_YPosition.SetValueWithoutNotify(_sensorSettingViewModel.Y_Position);
+        sl_RotateSensor.SetValueWithoutNotify(_sensorSettingViewModel.Rotate_Camera_Value);
+        tg_XFlip.SetIsOnWithoutNotify(_sensorSettingViewModel.X_Flip);
+        tg_YFlip.SetIsOnWithoutNotify(_sensorSettingViewModel.Y_Flip);
     }
 }

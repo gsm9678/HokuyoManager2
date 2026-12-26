@@ -1,107 +1,102 @@
-using HKY;
 using System.Collections.Generic;
 using UnityEngine;
 
 public class SensorPointUpdater : MonoBehaviour
 {
     [SerializeField] SensorManager sensorManager;
-    ClusterManager clusterManager;
+    readonly ClusterManager clusters = new ClusterManager();
+    readonly List<Vector2> positions = new List<Vector2>();
+    RectTransform map;
+    Camera canvasCamera;
+    bool noise = true;
 
-    RoomSizeDataModel roomSizeDataModel;
-    List<SensorSettingModel> sensorSettingModels;
-    List<NeglectAreaModel> neglectAreaModels;
-
-    public List<URGSensorObjectDetector> m_senserData;
-    public List<Vector2> SensorPointVectors = new List<Vector2>();
-
-    private void Start()
+    void Start()
     {
-        clusterManager= new ClusterManager();
-
-        m_senserData = sensorManager.SensorDatas;
-
-        sensorSettingModels = GameManager.instance.data.SensorSettingModels;
-        roomSizeDataModel = GameManager.instance.data.RoomSizeData;
-        neglectAreaModels = GameManager.instance.data.NeglectAreas;
+        map = GameObject.Find("Map").GetComponent<RectTransform>();
+        var canvas = map.GetComponentInParent<Canvas>();
+        canvasCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
     }
 
-    private void Update()
+    void Update()
     {
-        if(!LicenseManager.IsLicensed)
-            return;
-
-        SensorPointVectors.Clear();
-
-        for (int i = 0; i < m_senserData.Count; i++)
+        var data = GameManager.instance.data;
+        Vector2? pointer = null;
+        if (sensorManager.HasDemo)
         {
-            if (m_senserData[i].isConnected())
+            if (Input.GetKeyDown(KeyCode.F2)) noise = !noise;
+            if (Input.GetMouseButton(0) && RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                map, Input.mousePosition, canvasCamera, out var local) && map.rect.Contains(local))
+                pointer = local - map.rect.center;
+        }
+
+        positions.Clear();
+        for (int i = 0; i < data.SensorSettingModels.Count; i++)
+        {
+            var scan = sensorManager.Read(i, pointer, noise);
+            if (scan == null) continue;
+            var s = data.SensorSettingModels[i];
+            var offset = new Vector2(s.X_Position, s.Y_Position);
+            float angle = Mathf.Deg2Rad * s.Rotate_Camera_Value;
+            float c = Mathf.Cos(angle), sin = Mathf.Sin(angle);
+            float scale = s.Zoom_IN_OUT * .01f;
+            foreach (var raw in scan)
             {
-                foreach (var dis in m_senserData[i].DirectedDistances)
-                {
-                    Vector2 vector = new Vector3(scale(-m_senserData[i].detectRectWidth / 2, m_senserData[i].detectRectWidth / 2, (-m_senserData[i].detectRectWidth / 200) * sensorSettingModels[i].Zoom_IN_OUT, (m_senserData[i].detectRectWidth / 200) * sensorSettingModels[i].Zoom_IN_OUT, dis.x),
-                                                scale(0, m_senserData[i].detectRectHeight, 0 * sensorSettingModels[i].Zoom_IN_OUT, m_senserData[i].detectRectHeight / 100 * sensorSettingModels[i].Zoom_IN_OUT, dis.y),
-                                                0);
-                    if (vector.x == 0 && vector.y == 0)
-                    {
-                        continue;
-                    }
-
-                    if (sensorSettingModels[i].X_Flip)
-                        vector *= new Vector2(-1, 1);
-                    if (sensorSettingModels[i].Y_Flip)
-                        vector *= new Vector2(1, -1);
-
-                    Vector2 VectorZero = new Vector2(sensorSettingModels[i].X_Position, sensorSettingModels[i].Y_Position);
-                    RotateAround(sensorSettingModels[i].Rotate_Camera_Value, Vector2.Distance(Vector2.zero, vector), VectorZero, ref vector);
-
-                    if (vector.x < roomSizeDataModel.X_Size_Value / 2 &&
-                        vector.x > -roomSizeDataModel.X_Size_Value / 2 &&
-                        vector.y < roomSizeDataModel.Y_Size_Value / 2 &&
-                        vector.y > -roomSizeDataModel.Y_Size_Value / 2)
-                    {
-                        if (neglectAreaModels.Count > 0)
-                        {
-                            bool is_Area = false;
-                            foreach (NeglectAreaModel area in neglectAreaModels)
-                            {
-                                if (vector.x < area.X_Size_Value / 2 + area.X_Position_Value &&
-                                    vector.x > -area.X_Size_Value / 2 + area.X_Position_Value &&
-                                    vector.y < area.Y_Size_Value / 2 + area.Y_Position_Value &&
-                                    vector.y > -area.Y_Size_Value / 2 + area.Y_Position_Value)
-                                {
-                                    is_Area = true; break;
-                                }
-                            }
-                            if (is_Area)
-                                continue;
-                        }
-
-                        SensorPointVectors.Add(vector);
-                    }
-                }
+                if (raw.x == 0 && raw.y == 0) continue;
+                // At zero degrees scanner (x,y) maps to room (y,-x).
+                float x = s.Y_Flip ? -raw.y : raw.y;
+                float y = s.X_Flip ? raw.x : -raw.x;
+                var p = offset + scale * new Vector2(c*x - sin*y, sin*x + c*y);
+                if (Visible(p, data)) positions.Add(p);
             }
         }
-        clusterManager.StartCluster(SensorPointVectors);
+        clusters.StartCluster(positions);
     }
 
-    private float scale(float OldMin, float OldMax, float NewMin, float NewMax, float OldValue)
+    static bool Visible(Vector2 p, DataFormat data)
     {
-        float OldRange = (OldMax - OldMin);
-        float NewRange = (NewMax - NewMin);
-        float NewValue = (((OldValue - OldMin) * NewRange) / OldRange) + NewMin;
-
-        return (NewValue);
+        if (Mathf.Abs(p.x) >= data.RoomSizeData.X_Size_Value / 2 ||
+            Mathf.Abs(p.y) >= data.RoomSizeData.Y_Size_Value / 2) return false;
+        foreach (var area in data.NeglectAreas)
+            if (Mathf.Abs(p.x - area.X_Position_Value) < area.X_Size_Value / 2 &&
+                Mathf.Abs(p.y - area.Y_Position_Value) < area.Y_Size_Value / 2) return false;
+        return true;
     }
 
-    public void RotateAround(float deg, float circleR, Vector2 zero, ref Vector2 tr)
+    readonly Vector3[] corners = new Vector3[4];
+    GUIStyle title, caption;
+    int lastPoints = -1, lastClusters = -1;
+    string counts;
+
+    void OnGUI()
     {
-        Vector2 offset = Vector2.zero - tr;
-
-        float deg1 = Mathf.Atan2(offset.y, offset.x) * Mathf.Rad2Deg;
-
-        var rad = Mathf.Deg2Rad * (deg + deg1);
-        var x = -circleR * Mathf.Sin(rad);
-        var y = circleR * Mathf.Cos(rad);
-        tr = zero + new Vector2(x, y);
+        if (!sensorManager.HasDemo || Event.current.type != EventType.Repaint) return;
+        if (title == null)
+        {
+            title = new GUIStyle(GUI.skin.label) { fontSize = 21, fontStyle = FontStyle.Bold };
+            caption = new GUIStyle(GUI.skin.label) { fontSize = 15, alignment = TextAnchor.MiddleRight };
+        }
+        map.GetWorldCorners(corners);
+        var a = RectTransformUtility.WorldToScreenPoint(canvasCamera, corners[1]);
+        var b = RectTransformUtility.WorldToScreenPoint(canvasCamera, corners[3]);
+        float top = Screen.height - a.y;
+        float bottom = Screen.height - b.y;
+        float width = b.x - a.x;
+        if (width < 530 || top < 48)
+        {
+            GUI.Box(new Rect(Screen.width / 2 - 150, 4, 300, 24),
+                noise ? "Virtual LiDAR  |  Drag on map  |  F2 Noise ON" : "Virtual LiDAR  |  Drag on map  |  F2 Noise OFF");
+            return;
+        }
+        var output = GameManager.instance.DBSCAN_output;
+        if (lastPoints != output.points.Count || lastClusters != output.Centroids.Count)
+        {
+            lastPoints = output.points.Count;
+            lastClusters = output.Centroids.Count;
+            counts = $"{lastPoints} points     /     {lastClusters} clusters";
+        }
+        GUI.Label(new Rect(a.x, top - 40, 230, 34), "Virtual LiDAR", title);
+        GUI.Label(new Rect(a.x, top - 39, width, 34), counts, caption);
+        GUI.Label(new Rect(a.x, bottom + 6, width, 30),
+            noise ? "Drag to move a visitor      |      F2   Noise ON" : "Drag to move a visitor      |      F2   Noise OFF", caption);
     }
 }

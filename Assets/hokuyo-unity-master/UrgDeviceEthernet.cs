@@ -1,288 +1,129 @@
-﻿/*!
- * \file
- * \brief Get distance data from Ethernet type URG
- * \author Jun Fujimoto
- * $Id: get_distance_ethernet.cs 403 2013-07-11 05:24:12Z fujimoto $
- */
-using UnityEngine;
-using System.Threading;
-
+// Ethernet URG driver, based on Jun Fujimoto's get_distance_ethernet.cs.
 using System;
-using System.Collections;
 using System.Collections.Generic;
-using System.Text;
+using System.IO;
 using System.Net.Sockets;
+using System.Text;
+using System.Threading;
 using SCIP_library;
-using Unity.VisualScripting;
-using UnityEditor;
+using UnityEngine;
 
 public class UrgDeviceEthernet : UrgDevice
 {
-    //	private Thread listenThread;
-    private Thread clientThread;
-    TcpClient tcpClient;
+    readonly object sync = new object();
+    TcpClient active;
+    bool connected;
+    DateTime received;
+    readonly List<long> latest = new List<long>(1081);
 
-    public List<long> distances;
-    public List<long> strengths;
+    public bool isConnected() { lock (sync) return connected; }
 
-    //	private Queue messageQueue;
-
-    private string ip_address = "192.168.0.10";
-    private int port_number = 10940;
-
-    public DateTime LastReceiveTime { get; private set; } = DateTime.MinValue;
-
-    public void StartTCP(string ip = "192.168.0.10", int port = 10940)
+    public bool Fresh(float timeout)
     {
-        //		messageQueue = Queue.Synchronized(new Queue());
+        lock (sync) return connected && latest.Count > 0 &&
+            (DateTime.UtcNow - received).TotalSeconds <= timeout;
+    }
 
-        ip_address = ip;
-        port_number = port;
-
-        distances = new List<long>();
-        strengths = new List<long>();
-
-        try
+    public void CopyTo(List<long> output)
+    {
+        lock (sync)
         {
-            tcpClient = new TcpClient();
-            var result = tcpClient.BeginConnect(ip_address, port_number, null, null);
-            var success = result.AsyncWaitHandle.WaitOne(TimeSpan.FromSeconds(1));
-            if (!success)
-            {
-                throw new Exception("Failed to connect.");
-            }
-            // we have connected
-            tcpClient.EndConnect(result);
-
-            // tcpClient.Connect(ip_address, port_number);
-            Debug.Log("Connect setting = IP Address : " + ip_address + " Port number : " + port_number.ToString());
-
-            //			this.listenThread = new Thread(new ThreadStart(ListenForClients));
-            //			this.listenThread.Start();
-            LastReceiveTime = DateTime.UtcNow;
-
-            ListenForClients();
-        }
-        catch (Exception ex)
-        {
-            Debug.Log(ex.Message);
-        }
-        finally
-        {
-
+            output.Clear();
+            output.AddRange(latest);
         }
     }
 
-    void OnApplicationQuit()
+    public void StartTCP(string ip, int port)
     {
         DeInit();
-    }
-
-    public void ResartTCP(string ip = "192.168.0.10", int port = 10940)
-    {
-        if (tcpClient != null)
-        {
-            if (!tcpClient.Connected)
-            {
-                StartTCP(ip, port);
-            }
-        }
+        var client = new TcpClient();
+        lock (sync) active = client;
+        new Thread(() => Receive(client, ip, port)) { IsBackground = true }.Start();
     }
 
     public void DeInit()
     {
-        if (tcpClient != null)
+        TcpClient old;
+        lock (sync)
         {
-            if (tcpClient.Connected)
-            {
-                NetworkStream stream = tcpClient.GetStream();
-                if (stream != null)
-                {
-                    stream.Close();
-                }
-            }
-            tcpClient.Close();
+            old = active;
+            active = null;
+            connected = false;
+            latest.Clear();
         }
-
-        if (this.clientThread != null)
-        {
-            this.clientThread.Abort();
-        }
+        old?.Close(); // Unblocks the worker. Only the current client can publish.
     }
 
-    public bool isConnected()
-    {
-        if (tcpClient != null)
-        {
-            if (tcpClient.Connected)
-            {
-                return true;
-            }
-        }
-        return false;
-    }
+    void OnDestroy() => DeInit();
+    void OnApplicationQuit() => DeInit();
 
-    public void Write(string scip)
+    void Receive(TcpClient client, string ip, int port)
     {
         try
         {
-            NetworkStream stream = tcpClient.GetStream();
-            write(stream, scip);
-        }
-        catch
-        {
-            //EditorUtility.DisplayDialog("오류", "잘못된 IP Adress 입니다.", "확인");
-        }
-    }
-
-    private void ListenForClients()
-    {
-        clientThread = new Thread(new ParameterizedThreadStart(HandleClientComm));
-        clientThread.Start(tcpClient);
-    }
-    private void HandleClientComm(object obj)
-    {
-        try
-        {
-            using (TcpClient client = (TcpClient)obj)
+            var pending = client.BeginConnect(ip, port, null, null);
+            using (var wait = pending.AsyncWaitHandle)
+                if (!wait.WaitOne(1000)) return;
+            client.EndConnect(pending);
+            using (var stream = client.GetStream())
+            using (var reader = new StreamReader(stream, Encoding.ASCII))
             {
-                using (NetworkStream stream = client.GetStream())
+                lock (sync)
                 {
-                    //					NetworkStream clientStream = client.GetStream();
-                    while (true)
+                    if (active != client) return;
+                    connected = true;
+                }
+                WriteTo(stream, SCIP_Writer.MD(0, 1080, 1, 0, 0));
+                var frame = new StringBuilder();
+                var scan = new List<long>(1081);
+                string line;
+                while ((line = reader.ReadLine()) != null)
+                {
+                    if (line.Length > 0)
                     {
-                        long time_stamp = 0;
-                        string receive_data = read_line(stream);
-                        //						messageQueue.Enqueue( receive_data );
-
-                        string cmd = GetCommand(receive_data);
-                        lock (distances)
-                        {
-                            if (cmd == GetCMDString(CMD.MD))
-                            {
-                                //measure distance only
-                                distances.Clear();
-                                SCIP_Reader.MD(receive_data, ref time_stamp, ref distances);
-
-                                LastReceiveTime = DateTime.UtcNow;
-                            }
-                            else if (cmd == GetCMDString(CMD.ME))
-                            {
-                                //measure distance and strength
-                                distances.Clear();
-                                strengths.Clear();
-                                SCIP_Reader.ME(receive_data, ref time_stamp, ref distances, ref strengths);
-
-                                LastReceiveTime = DateTime.UtcNow;
-                            }
-                            else
-                            {
-                                Debug.Log(">>" + receive_data);
-                            }
-                        }
+                        frame.Append(line).Append('\n');
+                        if (frame.Length > 65536) throw new InvalidDataException("Oversized scan");
+                        continue;
                     }
-                    //					client.Close();
+                    string packet = frame.ToString();
+                    frame.Clear();
+                    if (!packet.StartsWith("MD")) continue;
+                    long stamp = 0;
+                    scan.Clear();
+                    if (!SCIP_Reader.MD(packet, ref stamp, ref scan) || scan.Count != 1081) continue;
+                    lock (sync)
+                    {
+                        if (active != client) return;
+                        latest.Clear();
+                        latest.AddRange(scan);
+                        received = DateTime.UtcNow;
+                    }
                 }
             }
         }
-        catch (System.Exception ex)
+        catch (Exception e)
         {
-            Debug.LogWarning("error: " + ex);
+            lock (sync) if (active == client) Debug.LogWarning("URG: " + e.Message);
+        }
+        finally
+        {
+            lock (sync) if (active == client) connected = false;
+            client.Close();
         }
     }
 
-    string GetCommand(string get_command)
+    static void WriteTo(NetworkStream stream, string command)
     {
-        string[] split_command = get_command.Split(new char[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
-        return split_command[0].Substring(0, 2);
+        byte[] bytes = Encoding.ASCII.GetBytes(command);
+        stream.Write(bytes, 0, bytes.Length);
     }
 
-    bool CheckCommand(string get_command, string cmd)
+    public void Write(string command)
     {
-        string[] split_command = get_command.Split(new char[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
-        return split_command[0].StartsWith(cmd);
-    }
-
-    //	void Update()
-    //	{
-    //		lock(messageQueue.SyncRoot){
-    //			if(messageQueue.Count > 0){
-    //				string receive_data = messageQueue.Dequeue().ToString();
-    //				long time_stamp;
-    //				if(CheckCommand(receive_data, "MD")){
-    //					distances.Clear();
-    //					time_stamp = 0;
-    //
-    //					SCIP_Reader.MD(receive_data, ref time_stamp, ref distances);
-    //					//Debug.Log("time stamp: " + time_stamp.ToString() + " / count: "+distances.Count);
-    //				}else if(CheckCommand(receive_data, "GD")){
-    //					distances.Clear();
-    //					time_stamp = 0;
-    //
-    //					SCIP_Reader.GD(receive_data, ref time_stamp, ref distances);
-    //				}else{
-    //					Debug.Log(">>"+receive_data);
-    //				}
-    //			}
-    //		}
-    //		
-    //	}
-
-
-    /// <summary>
-    /// Read to "\n\n" from NetworkStream
-    /// </summary>
-    /// <returns>receive data</returns>
-    static string read_line(NetworkStream stream)
-    {
-        if (stream.CanRead)
-        {
-            StringBuilder sb = new StringBuilder();
-            bool is_NL2 = false;
-            bool is_NL = false;
-            do
-            {
-                char buf = (char)stream.ReadByte();
-                if (buf == '\n')
-                {
-                    if (is_NL)
-                    {
-                        is_NL2 = true;
-                    }
-                    else
-                    {
-                        is_NL = true;
-                    }
-                }
-                else
-                {
-                    is_NL = false;
-                }
-                sb.Append(buf);
-            } while (!is_NL2);
-
-            return sb.ToString();
-        }
-        else
-        {
-            return null;
-        }
-    }
-
-    /// <summary>
-    /// write data
-    /// </summary>
-    static bool write(NetworkStream stream, string data)
-    {
-        if (stream.CanWrite)
-        {
-            byte[] buffer = Encoding.ASCII.GetBytes(data);
-            stream.Write(buffer, 0, buffer.Length);
-            return true;
-        }
-        else
-        {
-            return false;
-        }
+        TcpClient client;
+        lock (sync) client = connected ? active : null;
+        if (client == null) return;
+        try { WriteTo(client.GetStream(), command); }
+        catch (Exception e) { Debug.LogWarning(e.Message); }
     }
 }

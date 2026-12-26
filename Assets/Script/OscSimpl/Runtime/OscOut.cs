@@ -262,6 +262,8 @@ public class OscOut : OscMonoBase
 			_pingCoroutine = null;
 		}
 		_remoteStatus = OscRemoteStatus.Unknown;
+		_autoBundleMessageBuffer?.Clear();
+		_sender?.Dispose();
 		_sender = null;
 		_wasClosedOnDisable = false;
 	}
@@ -492,7 +494,7 @@ public class OscOut : OscMonoBase
 	}
 
 
-	void SendAutoBundle()
+	public void SendAutoBundle()
 	{
 		if( _autoBundleMessageBuffer.count == 0 ) return;
 
